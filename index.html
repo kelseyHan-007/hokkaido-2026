@@ -105,15 +105,9 @@ body.dates-open section[id],body.dates-open .day[id]{scroll-margin-top:110px}
  body.dates-open section[id],body.dates-open .day[id]{scroll-margin-top:104px}
 }
 
-/* Final mobile anchor alignment: headings sit just below the fixed tab bar. */
-html{scroll-padding-top:82px!important;scroll-behavior:smooth}
-section[id],.day[id]{scroll-margin-top:82px!important}
-@media(max-width:600px){
-  html{scroll-padding-top:82px!important}
-  section[id],.day[id]{scroll-margin-top:82px!important;padding-top:12px}
-  body.dates-open{scroll-padding-top:82px!important}
-  body.dates-open section[id],body.dates-open .day[id]{scroll-margin-top:82px!important}
-}
+/* Anchor positioning is calculated by the navigation script using the live sticky header height. */
+html{scroll-padding-top:0!important;scroll-behavior:smooth}
+section[id],.day[id]{scroll-margin-top:0!important}
 </style></head><body>
 <header class="hero"><div class="plane">✈️</div><div class="hero-inner">
 <div><div class="eyebrow">A LITTLE WINTER TRAVEL JOURNAL</div><h1>北海道<br/>冬日旅行手帳</h1><p class="subtitle">奶茶色的雪國日常・貓咪陪你出發・一起飛向北海道</p><span class="dates">2026.12.26 — 12.31　｜　6 DAYS 5 NIGHTS</span></div>
@@ -504,35 +498,68 @@ localStorage.setItem(wishKey,JSON.stringify(wishes));
 localStorage.setItem(checkKey,JSON.stringify(checks));
 renderWishes();renderChecks();
 
-// Date chooser: keep date choices available while viewing any itinerary day.
+// Navigation: open date choices AND scroll to the itinerary heading; align other sections below tabs.
 (()=>{
+ const nav=document.querySelector('nav[aria-label="旅遊手帳分頁"]');
  const toggle=document.getElementById('itineraryToggle');
  const dateNav=document.getElementById('dateNav');
- if(!toggle||!dateNav) return;
- const links=[...dateNav.querySelectorAll('a')];
+ if(!nav||!toggle||!dateNav)return;
+ const dateLinks=[...dateNav.querySelectorAll('a')];
+ const sectionLinks=[...nav.querySelectorAll('a[href^="#"]')];
+ const updateStickyOffsets=()=>{
+   const h=nav.getBoundingClientRect().height;
+   dateNav.style.top=h+'px';
+ };
+ updateStickyOffsets();
+ window.addEventListener('resize',updateStickyOffsets);
  const setOpen=open=>{
    dateNav.hidden=!open;
    toggle.setAttribute('aria-expanded',String(open));
    document.body.classList.toggle('dates-open',open);
+   updateStickyOffsets();
  };
+ const goTo=(target,withDates)=>{
+   if(!target)return;
+   requestAnimationFrame(()=>{
+     updateStickyOffsets();
+     const navH=nav.getBoundingClientRect().height;
+     const dateH=withDates&&!dateNav.hidden?dateNav.getBoundingClientRect().height:0;
+     const y=window.scrollY+target.getBoundingClientRect().top-navH-dateH-5;
+     window.scrollTo({top:Math.max(0,y),behavior:'smooth'});
+   });
+ };
+ sectionLinks.forEach(link=>link.addEventListener('click',event=>{
+   const id=link.getAttribute('href').slice(1);
+   const target=document.getElementById(id);
+   if(!target)return;
+   event.preventDefault();
+   if(id==='itinerary'){
+     setOpen(true);
+     history.replaceState(null,'','#itinerary');
+     goTo(target,true);
+   }else{
+     setOpen(false);
+     history.replaceState(null,'','#'+id);
+     goTo(target,false);
+   }
+ }));
+ dateLinks.forEach(link=>link.addEventListener('click',event=>{
+   const target=document.getElementById(link.hash.slice(1));
+   if(!target)return;
+   event.preventDefault();
+   setOpen(true);
+   dateLinks.forEach(a=>a.classList.toggle('active',a===link));
+   history.replaceState(null,'',link.hash);
+   goTo(target,true);
+ }));
  const sync=()=>{
    const hash=location.hash;
-   const inItinerary=hash==='#itinerary'||/^#d122[6-9]$/.test(hash)||hash==='#d1230'||hash==='#d1231';
-   setOpen(inItinerary);
-   links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')===hash));
+   const isDate=/^#d122[6-9]$/.test(hash)||hash==='#d1230'||hash==='#d1231';
+   if(hash==='#itinerary'||isDate)setOpen(true);
+   else if(['#overview','#summary','#wishlist','#checklist'].includes(hash))setOpen(false);
+   dateLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')===hash));
  };
- toggle.addEventListener('click',event=>{
-   event.preventDefault();
-   const open=dateNav.hidden;
-   setOpen(open);
-   if(open){history.replaceState(null,'','#itinerary');}
-   else{history.replaceState(null,'',location.pathname+location.search);}
- });
- links.forEach(link=>link.addEventListener('click',()=>{
-   setOpen(true);
-   links.forEach(a=>a.classList.toggle('active',a===link));
- }));
  window.addEventListener('hashchange',sync);
  sync();
-})();;
+})();;;
 </script></body></html>
